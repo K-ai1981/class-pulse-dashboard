@@ -1,0 +1,1506 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة نبض الصف | أداة تقييم تفاعلية</title>
+    <!-- استيراد خط Cairo من Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        /* =========================================
+           CSS Variables & Base Setup
+        ========================================= */
+        :root {
+            --indigo-50: #eef2ff;
+            --indigo-100: #e0e7ff;
+            --indigo-500: #6366f1;
+            --indigo-600: #4f46e5;
+            --indigo-900: #312e81;
+            
+            --violet-50: #f5f3ff;
+            --violet-500: #8b5cf6;
+            --violet-600: #7c3aed;
+            --violet-900: #4c1d95;
+            
+            --emerald-50: #ecfdf5;
+            --emerald-500: #10b981;
+            
+            --sky-50: #f0f9ff;
+            --sky-500: #0ea5e9;
+            
+            --amber-50: #fffbeb;
+            --amber-500: #f59e0b;
+
+            --gray-50: #f9fafb;
+            --gray-100: #f3f4f6;
+            --gray-200: #e5e7eb;
+            --gray-400: #9ca3af;
+            --gray-700: #374151;
+            --gray-900: #111827;
+            
+            --font-main: 'Cairo', sans-serif;
+            --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+            --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+            
+            --transition-all: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: var(--font-main);
+            background-color: var(--gray-50);
+            color: var(--gray-900);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        /* Teacher Mode specific body styling */
+        body.teacher-mode {
+            padding-top: 60px; /* Space for sticky top bar */
+        }
+
+        /* =========================================
+           Animations
+        ========================================= */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translate(-50%, 50px); }
+            to { opacity: 1; transform: translate(-50%, -50%); }
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            80% { transform: scale(1.05); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translate(-50%, -50%); }
+            10%, 30%, 50%, 70%, 90% { transform: translate(calc(-50% - 10px), -50%); }
+            20%, 40%, 60%, 80% { transform: translate(calc(-50% + 10px), -50%); }
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+
+        .animate-fade-in { animation: fadeIn 0.8s ease-out forwards; }
+        .delay-1 { animation-delay: 0.2s; opacity: 0; }
+        .delay-2 { animation-delay: 0.4s; opacity: 0; }
+
+        /* =========================================
+           Typography & Utilities
+        ========================================= */
+        h1, h2, h3, h4 { font-weight: 700; color: var(--gray-900); }
+        .text-center { text-align: center; }
+        .w-full { width: 100%; }
+        .hidden { display: none !important; }
+        .flex { display: flex; }
+        .items-center { align-items: center; }
+        .justify-between { justify-content: space-between; }
+        .justify-center { justify-content: center; }
+        .gap-4 { gap: 1rem; }
+        .gap-6 { gap: 1.5rem; }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 1.5rem;
+        }
+
+        /* =========================================
+           Teacher Sticky Bar
+        ========================================= */
+        #teacher-sticky-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            background: linear-gradient(to right, var(--gray-900), var(--indigo-900));
+            color: white;
+            height: 60px;
+            z-index: 1000;
+            box-shadow: var(--shadow-md);
+            transition: var(--transition-all);
+        }
+        
+        .sticky-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 1.5rem;
+        }
+
+        .teacher-badge {
+            background: rgba(255,255,255,0.1);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .live-dot {
+            width: 10px;
+            height: 10px;
+            background-color: var(--emerald-500);
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .btn-logout {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 6px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: var(--font-main);
+            transition: var(--transition-all);
+        }
+
+        .btn-logout:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        /* =========================================
+           Hero Section
+        ========================================= */
+        .hero {
+            background: linear-gradient(135deg, var(--indigo-900) 0%, var(--violet-900) 100%);
+            color: white;
+            padding: 6rem 0 8rem 0;
+            position: relative;
+            overflow: hidden;
+            text-align: center;
+        }
+
+        .hero::before, .hero::after {
+            content: '';
+            position: absolute;
+            width: 300px;
+            height: 300px;
+            border-radius: 50%;
+            filter: blur(80px);
+            z-index: 0;
+            opacity: 0.5;
+            animation: float 10s infinite ease-in-out;
+        }
+
+        .hero::before {
+            background: var(--violet-500);
+            top: -100px;
+            right: -100px;
+        }
+
+        .hero::after {
+            background: var(--indigo-500);
+            bottom: -100px;
+            left: -100px;
+            animation-delay: -5s;
+        }
+
+        .hero-content {
+            position: relative;
+            z-index: 1;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            background: rgba(16, 185, 129, 0.2);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            padding: 8px 16px;
+            border-radius: 30px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-bottom: 1.5rem;
+        }
+
+        .hero h1 {
+            color: white;
+            font-size: 3.5rem;
+            margin-bottom: 1rem;
+            text-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+
+        .hero p {
+            font-size: 1.25rem;
+            color: var(--indigo-100);
+            margin-bottom: 2.5rem;
+        }
+
+        .hero-btns {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px 28px;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: var(--transition-all);
+            font-family: var(--font-main);
+            border: none;
+            text-decoration: none;
+        }
+
+        .btn-primary {
+            background: white;
+            color: var(--indigo-600);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 15px 20px -3px rgba(0,0,0,0.2);
+        }
+
+        .btn-ghost {
+            background: transparent;
+            color: white;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .btn-ghost:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: white;
+        }
+
+        /* =========================================
+           Student Form Section
+        ========================================= */
+        #assessment-section {
+            margin-top: -60px;
+            position: relative;
+            z-index: 10;
+            padding-bottom: 4rem;
+        }
+
+        .form-card {
+            background: white;
+            border-radius: 20px;
+            padding: 2.5rem;
+            box-shadow: var(--shadow-lg);
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        /* Progress Bar */
+        .progress-container {
+            margin-bottom: 2.5rem;
+            position: relative;
+        }
+
+        .progress-bg {
+            height: 8px;
+            background-color: var(--gray-100);
+            border-radius: 4px;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(to right, var(--indigo-500), var(--violet-500));
+            width: 0%; /* Dynamic */
+            transition: width 0.5s ease-out;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--gray-700);
+        }
+
+        input[type="text"], textarea {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid var(--gray-200);
+            border-radius: 12px;
+            font-family: var(--font-main);
+            font-size: 1rem;
+            transition: var(--transition-all);
+            background: var(--gray-50);
+        }
+
+        input[type="text"]:focus, textarea:focus {
+            outline: none;
+            border-color: var(--indigo-500);
+            background: white;
+            box-shadow: 0 0 0 4px var(--indigo-50);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        /* Radio Cards (Understanding Level) */
+        .radio-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-top: 0.5rem;
+        }
+
+        .radio-label {
+            position: relative;
+            cursor: pointer;
+            display: block;
+        }
+
+        .radio-label input {
+            position: absolute;
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .radio-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            padding: 1.5rem 1rem;
+            border: 2px solid var(--gray-200);
+            border-radius: 16px;
+            background: white;
+            transition: var(--transition-all);
+            gap: 0.5rem;
+        }
+
+        .radio-emoji {
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+            transition: transform 0.3s ease;
+        }
+
+        .radio-text {
+            font-weight: 600;
+            color: var(--gray-700);
+            font-size: 0.95rem;
+        }
+
+        .radio-label:hover .radio-card {
+            border-color: var(--indigo-100);
+            background: var(--indigo-50);
+        }
+
+        .radio-label:hover .radio-emoji {
+            transform: scale(1.1);
+        }
+
+        /* Selected States */
+        .radio-label input:checked ~ .radio-card.understood {
+            border-color: var(--emerald-500);
+            background: var(--emerald-50);
+            box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+        }
+        
+        .radio-label input:checked ~ .radio-card.needs-practice {
+            border-color: var(--sky-500);
+            background: var(--sky-50);
+            box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.2);
+        }
+        
+        .radio-label input:checked ~ .radio-card.confused {
+            border-color: var(--amber-500);
+            background: var(--amber-50);
+            box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2);
+        }
+        
+        .radio-label input:checked ~ .radio-card.can-help {
+            border-color: var(--violet-500);
+            background: var(--violet-50);
+            box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.2);
+        }
+
+        .btn-submit {
+            width: 100%;
+            background: linear-gradient(135deg, var(--indigo-500), var(--violet-500));
+            color: white;
+            padding: 16px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1.2rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: var(--transition-all);
+            margin-top: 1rem;
+        }
+
+        .btn-submit:hover {
+            box-shadow: 0 10px 20px -5px rgba(99, 102, 241, 0.4);
+            transform: translateY(-2px);
+        }
+
+        .error-message {
+            color: #ef4444;
+            font-size: 0.85rem;
+            margin-top: 0.5rem;
+            display: none;
+        }
+
+        /* Success Message */
+        #success-state {
+            text-align: center;
+            padding: 3rem 1rem;
+        }
+        
+        .success-icon {
+            font-size: 5rem;
+            margin-bottom: 1rem;
+            display: inline-block;
+        }
+
+        /* =========================================
+           Teacher Dashboard Section
+        ========================================= */
+        #teacher-dashboard {
+            padding: 3rem 0;
+        }
+
+        .dashboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+
+        /* AI Recommendation */
+        .ai-recommendation {
+            background: linear-gradient(135deg, #f8fafc, #f1f5f9);
+            border: 1px solid var(--gray-200);
+            border-right: 4px solid var(--violet-500);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .ai-icon {
+            font-size: 2rem;
+            background: white;
+            padding: 10px;
+            border-radius: 50%;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .ai-text h3 {
+            color: var(--violet-600);
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Stat Cards */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-card {
+            background: white;
+            border-radius: 16px;
+            padding: 1.5rem;
+            box-shadow: var(--shadow-sm);
+            position: relative;
+            overflow: hidden;
+            transition: var(--transition-all);
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+        }
+
+        .stat-total::before { background: var(--indigo-500); }
+        .stat-understood::before { background: var(--emerald-500); }
+        .stat-needs-practice::before { background: var(--sky-500); }
+        .stat-confused::before { background: var(--amber-500); }
+        .stat-can-help::before { background: var(--violet-500); }
+
+        .stat-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            color: var(--gray-700);
+            font-weight: 600;
+        }
+
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: 800;
+            color: var(--gray-900);
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-percentage {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            background: var(--gray-100);
+        }
+
+        /* Responses Feed */
+        .section-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1.5rem;
+        }
+        
+        .btn-refresh {
+            background: white;
+            border: 1px solid var(--gray-200);
+            padding: 6px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: var(--font-main);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.9rem;
+            transition: var(--transition-all);
+        }
+        
+        .btn-refresh:hover {
+            background: var(--gray-50);
+            border-color: var(--gray-400);
+        }
+
+        .responses-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .response-card {
+            background: white;
+            border-radius: 16px;
+            padding: 1.5rem;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--gray-100);
+        }
+
+        .response-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 1rem;
+        }
+
+        .student-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .avatar {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 1.2rem;
+            color: white;
+        }
+
+        .student-details h4 {
+            margin: 0;
+            font-size: 1.1rem;
+        }
+        
+        .student-details span {
+            color: var(--gray-400);
+            font-size: 0.85rem;
+        }
+
+        .status-badge {
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        .response-body {
+            margin-bottom: 1rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--gray-100);
+        }
+
+        .response-body p {
+            color: var(--gray-700);
+            font-size: 0.95rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .response-body strong {
+            display: block;
+            font-size: 0.85rem;
+            color: var(--gray-900);
+            margin-bottom: 2px;
+        }
+
+        .response-time {
+            font-size: 0.8rem;
+            color: var(--gray-400);
+            text-align: left;
+        }
+
+        /* =========================================
+           Footer
+        ========================================= */
+        footer {
+            background-color: var(--gray-900);
+            color: var(--gray-400);
+            padding: 3rem 0;
+            text-align: center;
+            margin-top: 4rem;
+        }
+
+        .footer-logo {
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: white;
+            margin-bottom: 0.5rem;
+        }
+
+        .footer-flow {
+            margin-top: 1.5rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            font-family: monospace;
+            font-size: 0.9rem;
+            flex-wrap: wrap;
+        }
+
+        .flow-item {
+            background: rgba(255,255,255,0.1);
+            padding: 4px 10px;
+            border-radius: 6px;
+            color: var(--gray-200);
+        }
+
+        .flow-arrow {
+            color: var(--indigo-500);
+        }
+
+        /* =========================================
+           Modals
+        ========================================= */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(4px);
+            z-index: 2000;
+            display: none;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 2.5rem;
+            border-radius: 20px;
+            width: 90%;
+            max-width: 400px;
+            box-shadow: var(--shadow-lg);
+            position: relative;
+            /* Default transform to allow slide-up via class */
+            transform: translate(-50%, 50px);
+            opacity: 0;
+            left: 50%;
+            top: 50%;
+            position: absolute;
+        }
+        
+        .modal-overlay.active .modal-content {
+            animation: slideUp 0.4s forwards cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .modal-content.shake {
+            animation: shake 0.5s;
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: var(--gray-400);
+        }
+
+        /* =========================================
+           Responsive Design
+        ========================================= */
+        @media (max-width: 768px) {
+            .hero h1 { font-size: 2.5rem; }
+            .form-row { grid-template-columns: 1fr; }
+            .stats-grid { grid-template-columns: 1fr 1fr; }
+        }
+
+        @media (max-width: 480px) {
+            .hero h1 { font-size: 2rem; }
+            .stats-grid { grid-template-columns: 1fr; }
+            .radio-grid { grid-template-columns: 1fr; }
+            .responses-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Sticky Teacher Bar (Hidden initially) -->
+    <div id="teacher-sticky-bar" class="hidden">
+        <div class="sticky-content">
+            <div class="teacher-badge">
+                <div class="live-dot" title="متصل بقاعدة البيانات"></div>
+                وضع المعلم: متصل
+            </div>
+            <div class="flex items-center gap-4">
+                <span id="auto-refresh-timer" style="font-size:0.85rem; color: rgba(255,255,255,0.7);">تحديث تلقائي</span>
+                <button onclick="TeacherManager.logout()" class="btn-logout">تسجيل الخروج</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hero Section -->
+    <header class="hero">
+        <div class="container hero-content animate-fade-in">
+            <div class="hero-badge">أداة تقييم تفاعلية للفصل الدراسي</div>
+            <h1>لوحة نبض الصف</h1>
+            <p>قياس سريع وذكي لفهم الطلاب بعد كل حصة لتوجيه مسار التعلم بفعالية.</p>
+            <div class="hero-btns delay-1">
+                <a href="#assessment-section" class="btn btn-primary">ابدأ التقييم</a>
+                <button onclick="TeacherManager.showLoginModal()" class="btn btn-ghost">دخول المعلم</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Student Form Section -->
+    <section id="assessment-section" class="container animate-fade-in delay-2">
+        <div class="form-card" id="form-container">
+            <!-- Progress Bar -->
+            <div class="progress-container">
+                <div class="progress-bg">
+                    <div class="progress-bar" id="form-progress"></div>
+                </div>
+            </div>
+
+            <form id="student-form" novalidate>
+                <div class="form-row form-group">
+                    <div>
+                        <label for="studentName">الاسم الكامل</label>
+                        <input type="text" id="studentName" required placeholder="أدخل اسمك الثلاثي">
+                        <div class="error-message" id="error-name">يرجى إدخال الاسم</div>
+                    </div>
+                    <div>
+                        <label for="className">الصف / الشعبة</label>
+                        <input type="text" id="className" required placeholder="مثال: أول ثانوي أ">
+                        <div class="error-message" id="error-class">يرجى إدخال الصف</div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>كيف تقيم فهمك لدرس اليوم؟</label>
+                    <div class="radio-grid">
+                        <label class="radio-label">
+                            <input type="radio" name="understanding" value="understood" required>
+                            <div class="radio-card understood">
+                                <span class="radio-emoji">✅</span>
+                                <span class="radio-text">فهمت الدرس جيداً</span>
+                            </div>
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="understanding" value="needs-practice">
+                            <div class="radio-card needs-practice">
+                                <span class="radio-emoji">📚</span>
+                                <span class="radio-text">أحتاج إلى تدريب إضافي</span>
+                            </div>
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="understanding" value="confused">
+                            <div class="radio-card confused">
+                                <span class="radio-emoji">😕</span>
+                                <span class="radio-text">ما زلت أشعر بالارتباك</span>
+                            </div>
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="understanding" value="can-help">
+                            <div class="radio-card can-help">
+                                <span class="radio-emoji">🤝</span>
+                                <span class="radio-text">أستطيع مساعدة زملائي</span>
+                            </div>
+                        </label>
+                    </div>
+                    <div class="error-message" id="error-understanding">يرجى اختيار مستوى فهمك</div>
+                </div>
+
+                <div class="form-group">
+                    <label for="mainLearning">ما أهم شيء تعلمته اليوم؟</label>
+                    <textarea id="mainLearning" required placeholder="اكتب فكرة أو مهارتين اكتسبتهما..."></textarea>
+                    <div class="error-message" id="error-learning">يرجى كتابة ما تعلمته</div>
+                </div>
+
+                <div class="form-group">
+                    <label for="remainingQuestion">ما السؤال الذي ما زال لديك؟ <span style="color:var(--gray-400); font-weight:normal;">(اختياري)</span></label>
+                    <textarea id="remainingQuestion" placeholder="اكتب أي استفسار أو نقطة غير واضحة..."></textarea>
+                </div>
+
+                <button type="submit" class="btn-submit" id="submitBtn">إرسال التقييم</button>
+            </form>
+        </div>
+
+        <!-- Success State (Hidden initially) -->
+        <div class="form-card hidden" id="success-state">
+            <div class="success-icon animate-pop-in" style="animation: popIn 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;">🎉</div>
+            <h2>تم إرسال تقييمك بنجاح!</h2>
+            <p style="color: var(--gray-700); margin: 1rem 0 2rem;">شكراً لمشاركتك. ملاحظاتك تساعدنا في تحسين تجربة التعلم.</p>
+            <button onclick="FormHandler.resetForm()" class="btn btn-primary">تقييم جديد</button>
+        </div>
+    </section>
+
+    <!-- Teacher Dashboard Section (Hidden initially) -->
+    <section id="teacher-dashboard" class="container hidden">
+        <div class="dashboard-header">
+            <h2>نظرة عامة على الفصل</h2>
+        </div>
+
+        <!-- AI Recommendation Card -->
+        <div class="ai-recommendation">
+            <div class="ai-icon">🤖</div>
+            <div class="ai-text">
+                <h3>توصية الذكاء الاصطناعي الذكية</h3>
+                <p id="ai-message">جاري التحليل...</p>
+            </div>
+        </div>
+
+        <!-- Statistics Grid -->
+        <div class="stats-grid">
+            <div class="stat-card stat-total">
+                <div class="stat-header">
+                    <span>إجمالي التقييمات</span>
+                    <span class="stat-percentage">100%</span>
+                </div>
+                <div class="stat-value" id="stat-total">0</div>
+                <div style="font-size:0.85rem; color:var(--gray-400)">استجابة مسجلة</div>
+            </div>
+
+            <div class="stat-card stat-understood">
+                <div class="stat-header">
+                    <span>فهمت الدرس</span>
+                    <span class="stat-percentage" id="pct-understood">0%</span>
+                </div>
+                <div class="stat-value" id="stat-understood">0</div>
+                <div style="font-size:0.85rem; color:var(--emerald-500)">مؤشر إيجابي</div>
+            </div>
+
+            <div class="stat-card stat-needs-practice">
+                <div class="stat-header">
+                    <span>تدريب إضافي</span>
+                    <span class="stat-percentage" id="pct-needs-practice">0%</span>
+                </div>
+                <div class="stat-value" id="stat-needs-practice">0</div>
+                <div style="font-size:0.85rem; color:var(--sky-500)">يحتاج متابعة</div>
+            </div>
+
+            <div class="stat-card stat-confused">
+                <div class="stat-header">
+                    <span>ارتباك وعدم فهم</span>
+                    <span class="stat-percentage" id="pct-confused">0%</span>
+                </div>
+                <div class="stat-value" id="stat-confused">0</div>
+                <div style="font-size:0.85rem; color:var(--amber-500)">تدخل عاجل</div>
+            </div>
+
+            <div class="stat-card stat-can-help">
+                <div class="stat-header">
+                    <span>مساعدة الزملاء</span>
+                    <span class="stat-percentage" id="pct-can-help">0%</span>
+                </div>
+                <div class="stat-value" id="stat-can-help">0</div>
+                <div style="font-size:0.85rem; color:var(--violet-500)">تعلم تعاوني</div>
+            </div>
+        </div>
+
+        <!-- Live Feed Section -->
+        <div class="section-title">
+            <h3>أحدث الاستجابات <span style="font-size:1rem; color:var(--gray-400); font-weight:normal;">(مباشر 🔥)</span></h3>
+            <button onclick="DataManager.loadData()" class="btn-refresh">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                تحديث يدوي
+            </button>
+        </div>
+
+        <div class="responses-grid" id="responses-container">
+            <!-- Response cards generated via JS -->
+            <p style="grid-column: 1/-1; text-align: center; color: var(--gray-400); padding: 2rem;">لا توجد استجابات حتى الآن.</p>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container">
+            <div class="footer-logo">لوحة نبض الصف</div>
+            <p>مشروع تفاعلي لتعزيز بيئة التعلم وتقييم الفهم لحظياً</p>
+            <div class="footer-flow">
+                <span class="flow-item">AI</span>
+                <span class="flow-arrow">→</span>
+                <span class="flow-item">Code</span>
+                <span class="flow-arrow">→</span>
+                <span class="flow-item">GitHub</span>
+                <span class="flow-arrow">→</span>
+                <span class="flow-item">Pages</span>
+                <span class="flow-arrow">→</span>
+                <span class="flow-item">Data</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Password Modal -->
+    <div class="modal-overlay" id="login-modal">
+        <div class="modal-content" id="login-box">
+            <button class="modal-close" onclick="TeacherManager.hideLoginModal()">&times;</button>
+            <h3 style="margin-bottom: 1rem; text-align: center;">دخول المعلم</h3>
+            <p style="text-align: center; color: var(--gray-400); margin-bottom: 1.5rem; font-size:0.9rem;">أدخل كلمة المرور للوصول إلى لوحة التحكم.</p>
+            
+            <div class="form-group">
+                <input type="password" id="teacher-password" placeholder="كلمة المرور" style="text-align: center;" onkeyup="if(event.key==='Enter') TeacherManager.login()">
+                <div class="error-message" id="login-error" style="text-align: center;">كلمة المرور غير صحيحة</div>
+            </div>
+            
+            <button class="btn-submit" onclick="TeacherManager.login()" style="margin-top: 0;">تسجيل الدخول</button>
+        </div>
+    </div>
+
+    <!-- =========================================
+         JavaScript Logic
+    ========================================= -->
+    <script>
+        /**
+         * Configuration Setup
+         */
+        const CONFIG = {
+            BACKEND_URL: '', // Google Apps Script URL
+            SECRET_TOKEN: 'pulse2025',
+            FIREBASE_URL: '', // Firebase Realtime DB URL + /responses
+            TEACHER_PASS: 'teacher123'
+        };
+
+        const STATUS_MAP = {
+            'understood': { text: 'فهمت الدرس جيداً', color: 'var(--emerald-500)', bg: 'var(--emerald-50)', id: 'stat-understood' },
+            'needs-practice': { text: 'أحتاج تدريب', color: 'var(--sky-500)', bg: 'var(--sky-50)', id: 'stat-needs-practice' },
+            'confused': { text: 'مرتبك', color: 'var(--amber-500)', bg: 'var(--amber-50)', id: 'stat-confused' },
+            'can-help': { text: 'أستطيع المساعدة', color: 'var(--violet-500)', bg: 'var(--violet-50)', id: 'stat-can-help' }
+        };
+
+        /**
+         * Utilities
+         */
+        const Utils = {
+            // Safe way to escape HTML to prevent XSS
+            escapeHTML: (str) => {
+                const p = document.createElement('p');
+                p.textContent = str;
+                return p.innerHTML;
+            },
+            // Generate Avatar Color based on name
+            getAvatarColor: (name) => {
+                const colors = ['#6366f1', '#8b5cf6', '#10b981', '#0ea5e9', '#f59e0b', '#ec4899'];
+                let hash = 0;
+                for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+                return colors[Math.abs(hash) % colors.length];
+            },
+            // Number Animation
+            animateValue: (obj, start, end, duration) => {
+                let startTimestamp = null;
+                const step = (timestamp) => {
+                    if (!startTimestamp) startTimestamp = timestamp;
+                    const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+                    obj.innerHTML = Math.floor(progress * (end - start) + start);
+                    if (progress < 1) {
+                        window.requestAnimationFrame(step);
+                    } else {
+                        obj.innerHTML = end; // Ensure exact final value
+                    }
+                };
+                window.requestAnimationFrame(step);
+            }
+        };
+
+        /**
+         * Data Management (Local Storage + Remote Fetch)
+         */
+        const DataManager = {
+            responses: [],
+            pollingInterval: null,
+
+            init: () => {
+                // Load local data first
+                const localData = localStorage.getItem('pulse_responses');
+                if (localData) {
+                    DataManager.responses = JSON.parse(localData);
+                }
+            },
+
+            saveResponse: async (data) => {
+                const newResponse = {
+                    ...data,
+                    id: Date.now().toString(),
+                    timestamp: new Date().toISOString()
+                };
+
+                // 1. Save Locally
+                DataManager.responses.unshift(newResponse);
+                localStorage.setItem('pulse_responses', JSON.stringify(DataManager.responses));
+
+                // 2. Try sending to APIs silently
+                DataManager.sendToFirebase(newResponse);
+                DataManager.sendToGoogleSheets(newResponse);
+
+                // Update UI if teacher is viewing
+                if (TeacherManager.isLoggedIn) {
+                    Dashboard.render();
+                }
+
+                return true;
+            },
+
+            sendToFirebase: async (data) => {
+                if (!CONFIG.FIREBASE_URL) return;
+                try {
+                    await fetch(`${CONFIG.FIREBASE_URL}.json`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(data)
+                    });
+                } catch (e) {
+                    console.warn("Firebase sync failed:", e);
+                }
+            },
+
+            sendToGoogleSheets: async (data) => {
+                if (!CONFIG.BACKEND_URL) return;
+                try {
+                    await fetch(CONFIG.BACKEND_URL, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ ...data, token: CONFIG.SECRET_TOKEN })
+                    });
+                } catch (e) {
+                    console.warn("Sheets sync failed:", e);
+                }
+            },
+
+            loadData: async () => {
+                // Try to load from Firebase if URL exists
+                if (CONFIG.FIREBASE_URL) {
+                    try {
+                        const res = await fetch(`${CONFIG.FIREBASE_URL}.json`);
+                        const data = await res.json();
+                        if (data) {
+                            // Convert Firebase object to array
+                            const remoteResponses = Object.keys(data).map(key => ({
+                                ...data[key],
+                                fb_key: key
+                            })).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+                            
+                            // Merge with local avoiding duplicates (basic approach)
+                            DataManager.responses = remoteResponses;
+                            localStorage.setItem('pulse_responses', JSON.stringify(remoteResponses));
+                        }
+                    } catch (e) {
+                        console.warn("Could not fetch remote data, using local.", e);
+                    }
+                }
+                
+                // Always render what we have
+                Dashboard.render();
+            },
+
+            startPolling: () => {
+                if (DataManager.pollingInterval) clearInterval(DataManager.pollingInterval);
+                DataManager.pollingInterval = setInterval(DataManager.loadData, 10000);
+            },
+
+            stopPolling: () => {
+                if (DataManager.pollingInterval) {
+                    clearInterval(DataManager.pollingInterval);
+                }
+            }
+        };
+
+        /**
+         * Teacher Authentication & View Manager
+         */
+        const TeacherManager = {
+            get isLoggedIn() {
+                return sessionStorage.getItem('pulse_teacher_auth') === 'true';
+            },
+
+            init: () => {
+                if (TeacherManager.isLoggedIn) {
+                    TeacherManager.enableTeacherMode();
+                }
+            },
+
+            showLoginModal: () => {
+                if (TeacherManager.isLoggedIn) {
+                    document.getElementById('assessment-section').classList.add('hidden');
+                    document.getElementById('teacher-dashboard').classList.remove('hidden');
+                    return;
+                }
+                document.getElementById('login-modal').classList.add('active');
+                document.getElementById('teacher-password').focus();
+            },
+
+            hideLoginModal: () => {
+                document.getElementById('login-modal').classList.remove('active');
+                document.getElementById('login-error').style.display = 'none';
+                document.getElementById('teacher-password').value = '';
+            },
+
+            login: () => {
+                const pass = document.getElementById('teacher-password').value;
+                const modalBox = document.getElementById('login-box');
+                const error = document.getElementById('login-error');
+
+                if (pass === CONFIG.TEACHER_PASS) {
+                    sessionStorage.setItem('pulse_teacher_auth', 'true');
+                    TeacherManager.hideLoginModal();
+                    TeacherManager.enableTeacherMode();
+                } else {
+                    error.style.display = 'block';
+                    // Shake animation
+                    modalBox.classList.remove('shake');
+                    void modalBox.offsetWidth; // trigger reflow
+                    modalBox.classList.add('shake');
+                }
+            },
+
+            logout: () => {
+                sessionStorage.removeItem('pulse_teacher_auth');
+                document.body.classList.remove('teacher-mode');
+                document.getElementById('teacher-sticky-bar').classList.add('hidden');
+                document.getElementById('teacher-dashboard').classList.add('hidden');
+                document.getElementById('assessment-section').classList.remove('hidden');
+                DataManager.stopPolling();
+                window.scrollTo(0, 0);
+            },
+
+            enableTeacherMode: () => {
+                document.body.classList.add('teacher-mode');
+                document.getElementById('teacher-sticky-bar').classList.remove('hidden');
+                document.getElementById('assessment-section').classList.add('hidden');
+                document.getElementById('teacher-dashboard').classList.remove('hidden');
+                
+                DataManager.loadData();
+                DataManager.startPolling();
+                window.scrollTo(0, 0);
+            }
+        };
+
+        /**
+         * Form Handling
+         */
+        const FormHandler = {
+            init: () => {
+                const form = document.getElementById('student-form');
+                const inputs = form.querySelectorAll('input, textarea');
+                
+                // Track progress
+                inputs.forEach(input => {
+                    input.addEventListener('input', FormHandler.updateProgress);
+                    input.addEventListener('change', FormHandler.updateProgress);
+                });
+
+                form.addEventListener('submit', FormHandler.submit);
+            },
+
+            updateProgress: () => {
+                const name = document.getElementById('studentName').value.trim();
+                const cls = document.getElementById('className').value.trim();
+                const understanding = document.querySelector('input[name="understanding"]:checked');
+                const learning = document.getElementById('mainLearning').value.trim();
+
+                let filled = 0;
+                if (name && cls) filled += 33;
+                if (understanding) filled += 33;
+                if (learning) filled += 34;
+
+                document.getElementById('form-progress').style.width = `${filled}%`;
+            },
+
+            submit: async (e) => {
+                e.preventDefault();
+                
+                // Reset Errors
+                document.querySelectorAll('.error-message').forEach(el => el.style.display = 'none');
+                
+                let isValid = true;
+                
+                const data = {
+                    name: document.getElementById('studentName').value.trim(),
+                    class: document.getElementById('className').value.trim(),
+                    status: document.querySelector('input[name="understanding"]:checked')?.value,
+                    learning: document.getElementById('mainLearning').value.trim(),
+                    question: document.getElementById('remainingQuestion').value.trim()
+                };
+
+                // Validate
+                if (!data.name) { document.getElementById('error-name').style.display = 'block'; isValid = false; }
+                if (!data.class) { document.getElementById('error-class').style.display = 'block'; isValid = false; }
+                if (!data.status) { document.getElementById('error-understanding').style.display = 'block'; isValid = false; }
+                if (!data.learning) { document.getElementById('error-learning').style.display = 'block'; isValid = false; }
+
+                if (!isValid) return;
+
+                // Disable button and show loading state
+                const btn = document.getElementById('submitBtn');
+                const originalText = btn.innerHTML;
+                btn.innerHTML = 'جاري الإرسال...';
+                btn.disabled = true;
+
+                // Save Data
+                await DataManager.saveResponse(data);
+
+                // Show Success
+                document.getElementById('form-container').classList.add('hidden');
+                document.getElementById('success-state').classList.remove('hidden');
+
+                // Reset Btn state in background
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            },
+
+            resetForm: () => {
+                document.getElementById('student-form').reset();
+                document.getElementById('form-progress').style.width = '0%';
+                document.getElementById('success-state').classList.add('hidden');
+                document.getElementById('form-container').classList.remove('hidden');
+            }
+        };
+
+        /**
+         * Teacher Dashboard Renderer
+         */
+        const Dashboard = {
+            render: () => {
+                const data = DataManager.responses;
+                Dashboard.updateStats(data);
+                Dashboard.updateRecommendation(data);
+                Dashboard.renderResponses(data);
+            },
+
+            updateStats: (data) => {
+                const total = data.length;
+                
+                // Update Total Counter
+                const totalEl = document.getElementById('stat-total');
+                if(parseInt(totalEl.innerText) !== total) Utils.animateValue(totalEl, parseInt(totalEl.innerText) || 0, total, 1000);
+
+                if (total === 0) return;
+
+                const counts = {
+                    'understood': 0,
+                    'needs-practice': 0,
+                    'confused': 0,
+                    'can-help': 0
+                };
+
+                data.forEach(r => {
+                    if (counts[r.status] !== undefined) counts[r.status]++;
+                });
+
+                // Update Cards
+                for (const [key, val] of Object.entries(counts)) {
+                    const el = document.getElementById(STATUS_MAP[key].id);
+                    if(parseInt(el.innerText) !== val) Utils.animateValue(el, parseInt(el.innerText) || 0, val, 1000);
+                    
+                    const pct = Math.round((val / total) * 100) || 0;
+                    document.getElementById(`pct-${key}`).innerText = `${pct}%`;
+                }
+            },
+
+            updateRecommendation: (data) => {
+                const aiEl = document.getElementById('ai-message');
+                if (data.length === 0) {
+                    aiEl.textContent = "لم يتم إرسال أي تقييم بعد. في انتظار استجابات الطلاب.";
+                    return;
+                }
+
+                // Find dominant status
+                const counts = { 'understood': 0, 'needs-practice': 0, 'confused': 0, 'can-help': 0 };
+                data.forEach(r => { if (counts[r.status] !== undefined) counts[r.status]++; });
+
+                let maxCount = -1;
+                let dominant = '';
+                for (const [key, val] of Object.entries(counts)) {
+                    if (val > maxCount) {
+                        maxCount = val;
+                        dominant = key;
+                    }
+                }
+
+                // Fallback messages
+                const messages = {
+                    'understood': "يبدو أن معظم الطلاب فهموا الدرس. انتقل لنشاط تطبيقي لتعزيز المفاهيم.",
+                    'needs-practice': "الكثير من الطلاب يحتاجون تدريباً. ابدأ الحصة القادمة بمراجعة قصيرة وتدريب موجه.",
+                    'confused': "يوجد نسبة ارتباك. يُنصح بإعادة شرح المفهوم الأساسي باستخدام مثال أبسط أو وسيلة بصرية.",
+                    'can-help': "مستوى الاستيعاب عالٍ. استخدم استراتيجية التعلم التعاوني ودع الطلاب المتميزين يساعدون زملائهم."
+                };
+
+                // Simple typing effect for AI message
+                const msg = messages[dominant] || messages['understood'];
+                if(aiEl.textContent !== msg) {
+                    aiEl.textContent = '';
+                    let i = 0;
+                    const typeWriter = setInterval(() => {
+                        aiEl.textContent += msg.charAt(i);
+                        i++;
+                        if (i >= msg.length) clearInterval(typeWriter);
+                    }, 30);
+                }
+            },
+
+            renderResponses: (data) => {
+                const container = document.getElementById('responses-container');
+                container.innerHTML = '';
+
+                if (data.length === 0) {
+                    container.innerHTML = '<p style="grid-column: 1/-1; text-align: center; color: var(--gray-400); padding: 2rem;">لا توجد استجابات حتى الآن.</p>';
+                    return;
+                }
+
+                data.forEach(resp => {
+                    const statusInfo = STATUS_MAP[resp.status] || STATUS_MAP['understood'];
+                    const initial = resp.name ? resp.name.charAt(0) : '?';
+                    const avatarColor = Utils.getAvatarColor(resp.name || '');
+                    
+                    // Format time
+                    const date = new Date(resp.timestamp);
+                    const timeStr = date.toLocaleTimeString('ar-SA', { hour: '2-digit', minute:'2-digit' });
+
+                    const card = document.createElement('div');
+                    card.className = 'response-card';
+                    card.innerHTML = `
+                        <div class="response-header">
+                            <div class="student-info">
+                                <div class="avatar" style="background-color: ${avatarColor}">${Utils.escapeHTML(initial)}</div>
+                                <div class="student-details">
+                                    <h4>${Utils.escapeHTML(resp.name)}</h4>
+                                    <span>${Utils.escapeHTML(resp.class)}</span>
+                                </div>
+                            </div>
+                            <span class="status-badge" style="background-color: ${statusInfo.bg}; color: ${statusInfo.color}; border: 1px solid ${statusInfo.color}40;">
+                                ${statusInfo.text}
+                            </span>
+                        </div>
+                        <div class="response-body">
+                            <strong>أهم ما تعلمه:</strong>
+                            <p>${Utils.escapeHTML(resp.learning)}</p>
+                            ${resp.question ? `
+                                <strong style="margin-top:10px; color:var(--indigo-600)">سؤال متبقي:</strong>
+                                <p>${Utils.escapeHTML(resp.question)}</p>
+                            ` : ''}
+                        </div>
+                        <div class="response-time">
+                            🕒 ${timeStr}
+                        </div>
+                    `;
+                    container.appendChild(card);
+                });
+            }
+        };
+
+        /**
+         * Initialization
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            DataManager.init();
+            FormHandler.init();
+            TeacherManager.init();
+        });
+
+    </script>
+</body>
+</html>
